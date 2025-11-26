@@ -34,7 +34,7 @@ const Register = () => {
     );
 
     if (success) {
-      navigate('/dashboard');
+      navigate('/Dashboard');
     }
   };
 

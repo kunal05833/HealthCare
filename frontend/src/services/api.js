@@ -1,134 +1,128 @@
-import axios from 'axios';
-import { auth } from './firebase';
+// services/api.js
+import { auth } from './firebase'; // ✅ Initialized Firebase auth
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
-
-const api = axios.create({
-  baseURL: API_URL,
-  headers: {
-    'Content-Type': 'application/json'
-  }
-});
-
-// Request interceptor to add auth token
-api.interceptors.request.use(
-  async (config) => {
-    const user = auth.currentUser;
-    if (user) {
-      const token = await user.getIdToken();
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
-
-// Response interceptor for error handling
-api.interceptors.response.use(
-  (response) => response.data,
-  (error) => {
-    const message = error.response?.data?.error || 'An error occurred';
-    console.error('API Error:', message);
-    return Promise.reject(new Error(message));
-  }
-);
-
-// AI Services
-export const aiService = {
-  analyzeSymptoms: (symptoms) => 
-    api.post('/ai/analyze-symptoms', { symptoms }),
-  
-  generateSummary: (notes) => 
-    api.post('/ai/generate-summary', { notes }),
-  
-  chat: (message, conversationHistory = []) => 
-    api.post('/ai/chat', { message, conversationHistory }),
-  
-  analyzeHealthRisk: (patientData) => 
-    api.post('/ai/health-risk', patientData),
-  
-  getQuota: () => 
-    api.get('/ai/quota')
+// Helper to get Firebase ID token
+const getToken = async () => {
+  const user = auth.currentUser;
+  if (!user) throw new Error('User not logged in');
+  return await user.getIdToken(true);
 };
 
-// Auth Services
+/* ----------------- AUTH SERVICE ----------------- */
 export const authService = {
-  register: (data) => 
-    api.post('/auth/register', data),
-  
-  getProfile: () => 
-    api.get('/auth/profile'),
-  
-  updateProfile: (data) => 
-    api.put('/auth/profile', data),
-  
-  deleteAccount: () => 
-    api.delete('/auth/account')
+  getProfile: async () => {
+    const token = await getToken();
+    const res = await fetch('http://localhost:5000/api/auth/profile', {
+      method: 'GET',
+      headers: { 
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+    });
+    if (!res.ok) throw new Error('Failed to fetch profile');
+    return await res.json();
+  },
+
+  register: async (data) => {
+    const res = await fetch('http://localhost:5000/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Registration failed');
+    return await res.json();
+  },
+
+  updateProfile: async (data) => {
+    const token = await getToken();
+    const res = await fetch('http://localhost:5000/api/auth/profile', {
+      method: 'PUT',
+      headers: { 
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to update profile');
+    return await res.json();
+  },
 };
 
-// Doctor Services
-export const doctorService = {
-  getAll: (params) => 
-    api.get('/doctors', { params }),
-  
-  getById: (id) => 
-    api.get(`/doctors/${id}`),
-  
-  create: (data) => 
-    api.post('/doctors', data),
-  
-  update: (id, data) => 
-    api.put(`/doctors/${id}`, data),
-  
-  delete: (id) => 
-    api.delete(`/doctors/${id}`)
+/* ----------------- AI SERVICE ----------------- */
+export const aiService = {
+  chat: async (message) => {
+    const token = await getToken();
+    const res = await fetch('http://localhost:5000/api/ai/chat', {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ message }),
+    });
+    if (!res.ok) throw new Error('AI request failed');
+    return await res.json();
+  },
 };
 
-// Appointment Services
+/* ----------------- APPOINTMENT SERVICE ----------------- */
 export const appointmentService = {
-  getAll: (params) => 
-    api.get('/appointments', { params }),
-  
-  getByDoctor: (doctorId) => 
-    api.get(`/appointments/doctor/${doctorId}`),
-  
-  create: (data) => 
-    api.post('/appointments', data),
-  
-  updateStatus: (id, status) => 
-    api.patch(`/appointments/${id}/status`, { status }),
-  
-  cancel: (id) => 
-    api.delete(`/appointments/${id}`)
+  getAppointments: async () => {
+    const token = await getToken();
+    const res = await fetch('http://localhost:5000/api/appointments', {
+      method: 'GET',
+      headers: { 
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+    });
+    if (!res.ok) throw new Error('Failed to fetch appointments');
+    return await res.json();
+  },
+
+  createAppointment: async (data) => {
+    const token = await getToken();
+    const res = await fetch('http://localhost:5000/api/appointments', {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to create appointment');
+    return await res.json();
+  },
 };
 
-// Medicine Services
+/* ----------------- DOCTOR SERVICE ----------------- */
+export const doctorService = {
+  getDoctors: async () => {
+    const token = await getToken();
+    const res = await fetch('http://localhost:5000/api/doctors', {
+      method: 'GET',
+      headers: { 
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+    });
+    if (!res.ok) throw new Error('Failed to fetch doctors');
+    return await res.json();
+  },
+};
+
+/* ----------------- MEDICINE SERVICE ----------------- */
 export const medicineService = {
-  getAll: (params) => 
-    api.get('/medicines', { params }),
-  
-  getById: (id) => 
-    api.get(`/medicines/${id}`),
-  
-  createOrder: (data) => 
-    api.post('/medicines/order', data),
-  
-  getMyOrders: () => 
-    api.get('/medicines/orders/my-orders'),
-  
-  add: (data) => 
-    api.post('/medicines', data)
+  getMedicines: async () => {
+    const token = await getToken();
+    const res = await fetch('http://localhost:5000/api/medicines', {
+      method: 'GET',
+      headers: { 
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+    });
+    if (!res.ok) throw new Error('Failed to fetch medicines');
+    return await res.json();
+  },
 };
-
-// Patient Services
-export const patientService = {
-  getAll: (params) => 
-    api.get('/patients', { params }),
-  
-  getById: (id) => 
-    api.get(`/patients/${id}`)
-};
-
-export default api;
